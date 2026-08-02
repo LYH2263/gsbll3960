@@ -27,7 +27,7 @@
       </button>
     </nav>
     <div class="sidebar-foot">
-      <p>当前可见菜谱</p>
+      <p>当前可见方案</p>
       <h4>{{ dishesLength }}</h4>
     </div>
   </aside>

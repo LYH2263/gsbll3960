@@ -3,7 +3,7 @@
     <div class="panel-head">
       <div>
         <h3>菜品管理中心</h3>
-        <p>支持筛选、随机推荐、详情查看、烹饪演示与维护</p>
+        <p>支持筛选、随机推荐、详情查看、厨务演示与维护</p>
       </div>
       <div class="panel-head-actions">
         <el-button type="primary" :loading="loading.dishes" @click="$emit('load-dishes')">刷新数据</el-button>
@@ -36,7 +36,7 @@
         <el-tag>{{ randomDish.categoryName }}</el-tag>
         <el-tag type="warning">{{ randomDish.estimatedMinutes }} 分钟</el-tag>
         <el-tag type="success">难度 {{ randomDish.difficultyLevel }}</el-tag>
-        <el-tag v-if="randomDish.systemDish" type="danger">系统菜谱</el-tag>
+        <el-tag v-if="randomDish.systemDish" type="danger">系统方案</el-tag>
       </div>
     </el-card>
 
@@ -45,7 +45,7 @@
       <el-card v-for="dish in dishes" :key="dish.id" class="dish-tile" shadow="never">
         <div class="dish-cover-wrap">
           <img :src="dish.imageUrl || fallbackCover" alt="dish" class="dish-cover" />
-          <span v-if="dish.systemDish" class="system-badge">系统菜谱</span>
+          <span v-if="dish.systemDish" class="system-badge">系统方案</span>
         </div>
         <h4 class="dish-title">{{ dish.name }}</h4>
         <p class="dish-text">{{ dish.description || '暂无描述' }}</p>
@@ -59,7 +59,7 @@
         </div>
         <div class="button-row compact">
           <el-button size="small" @click="$emit('open-dish-detail', dish.id)">详情</el-button>
-          <el-button size="small" type="primary" plain @click="$emit('open-cooking-mode', dish.id)">烹饪模式</el-button>
+          <el-button size="small" type="primary" plain @click="$emit('open-cooking-mode', dish.id)">厨务模式</el-button>
           <el-button v-if="dish.editable" size="small" type="success" plain @click="$emit('open-edit-dish', dish.id)">编辑</el-button>
           <el-button v-if="dish.editable" size="small" type="danger" plain @click="$emit('remove-dish', dish.id)">删除</el-button>
         </div>

@@ -7,7 +7,7 @@
         <el-tag>{{ selectedDishDetail.categoryName }}</el-tag>
         <el-tag type="warning">{{ selectedDishDetail.estimatedMinutes }} 分钟</el-tag>
         <el-tag type="success">难度 {{ selectedDishDetail.difficultyLevel }}</el-tag>
-        <el-tag v-if="selectedDishDetail.systemDish" type="danger">系统菜谱</el-tag>
+        <el-tag v-if="selectedDishDetail.systemDish" type="danger">系统方案</el-tag>
       </div>
 
       <el-divider>食材</el-divider>

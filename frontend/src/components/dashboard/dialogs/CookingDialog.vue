@@ -1,5 +1,5 @@
 <template>
-  <el-dialog v-model="visible" width="700px" title="烹饪模式">
+  <el-dialog v-model="visible" width="700px" title="厨务模式">
     <template v-if="selectedDishDetail && selectedDishDetail.steps?.length">
       <div class="cooking-card">
         <h3>第 {{ currentStep?.stepNo }} 步</h3>

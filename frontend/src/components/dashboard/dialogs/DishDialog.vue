@@ -43,7 +43,7 @@
         <el-button type="primary" plain @click="$emit('add-ingredient-row')">添加食材</el-button>
       </div>
 
-      <el-divider class="full-width">烹饪步骤</el-divider>
+      <el-divider class="full-width">厨务步骤</el-divider>
       <div class="full-width dynamic-list">
         <div v-for="(item, idx) in dishForm.steps" :key="`step-${idx}`" class="step-grid">
           <el-input-number v-model="item.stepNo" :min="1" />

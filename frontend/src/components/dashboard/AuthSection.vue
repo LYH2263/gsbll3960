@@ -5,13 +5,13 @@
         <span class="brand-logo">L</span>
         <div class="brand-text">
           <h1>LovEat Backoffice</h1>
-          <p>从菜品资产到采购流程的一体化运营中台</p>
+          <p>从备餐方案到采购执行的一体化协同中台</p>
         </div>
       </div>
       <ul>
-        <li>统一管理菜品、食材、分类和标签</li>
+        <li>统一管理备餐方案、原料、分类和标签</li>
         <li>采购清单自动汇总并支持进度追踪</li>
-        <li>管理员菜品可下发到用户端消费</li>
+        <li>管理员方案可下发到用户端执行</li>
       </ul>
     </div>
 
