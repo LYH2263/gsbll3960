@@ -25,7 +25,12 @@
       <div>
         <el-empty v-if="!shoppingDetail" description="请选择清单查看详情" />
         <template v-else>
-          <h3>{{ shoppingDetail.name }}</h3>
+          <div class="detail-head">
+            <h3>{{ shoppingDetail.name }}</h3>
+            <el-tag type="success" effect="plain">
+              完成率 {{ completionPercent }}
+            </el-tag>
+          </div>
           <el-table :data="shoppingDetail.items" stripe>
             <el-table-column prop="ingredientName" label="食材" min-width="120" />
             <el-table-column label="总需求量" width="160">
@@ -50,7 +55,9 @@
 </template>
 
 <script setup>
-defineProps({
+import { computed } from 'vue'
+
+const props = defineProps({
   shoppingLists: {
     type: Array,
     default: () => []
@@ -62,4 +69,25 @@ defineProps({
 })
 
 defineEmits(['open-shopping-dialog', 'load-shopping-detail', 'toggle-purchased'])
+
+const completionPercent = computed(() => {
+  const rate = props.shoppingDetail?.completionRate
+  const numeric = typeof rate === 'number' ? rate : Number(rate)
+  if (!Number.isFinite(numeric)) {
+    return '0%'
+  }
+  return `${Math.round(numeric * 100)}%`
+})
 </script>
+
+<style scoped>
+.detail-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 12px;
+}
+.detail-head h3 {
+  margin: 0;
+}
+</style>
