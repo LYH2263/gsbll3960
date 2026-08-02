@@ -25,7 +25,12 @@
       <div>
         <el-empty v-if="!shoppingDetail" description="请选择清单查看详情" />
         <template v-else>
-          <h3>{{ shoppingDetail.name }}</h3>
+          <div class="detail-head">
+            <h3>{{ shoppingDetail.name }}</h3>
+            <span v-if="shoppingDetail.completionRate != null" class="completion-rate">
+              完成率 {{ formatCompletionRate(shoppingDetail.completionRate) }}
+            </span>
+          </div>
           <el-table :data="shoppingDetail.items" stripe>
             <el-table-column prop="ingredientName" label="食材" min-width="120" />
             <el-table-column label="总需求量" width="160">
@@ -62,4 +67,27 @@ defineProps({
 })
 
 defineEmits(['open-shopping-dialog', 'load-shopping-detail', 'toggle-purchased'])
+
+// 9.3：后端返回小数（如 0.50），前端格式化为百分比展示
+function formatCompletionRate(rate) {
+  const value = Number(rate)
+  if (Number.isNaN(value)) {
+    return '0%'
+  }
+  return `${Math.round(value * 100)}%`
+}
 </script>
+
+<style scoped>
+.detail-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.completion-rate {
+  color: var(--el-color-primary);
+  font-weight: 600;
+}
+</style>
