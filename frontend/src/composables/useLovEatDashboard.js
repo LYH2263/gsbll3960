@@ -95,7 +95,8 @@ export function useLovEatDashboard() {
   const shoppingDialogVisible = ref(false)
   const shoppingForm = reactive({
     name: '',
-    dishIds: []
+    dishIds: [],
+    servingsByDish: {}
   })
   const shoppingLists = ref([])
   const shoppingDetail = ref(null)
@@ -511,13 +512,20 @@ export function useLovEatDashboard() {
     }
     try {
       submitting.value = true
+      const servingsByDish = {}
+      for (const dishId of shoppingForm.dishIds) {
+        const raw = Number(shoppingForm.servingsByDish[dishId] ?? 1)
+        servingsByDish[dishId] = Number.isInteger(raw) && raw >= 1 ? raw : 1
+      }
       const detail = await api.createShoppingList({
         name: shoppingForm.name?.trim() || undefined,
-        dishIds: shoppingForm.dishIds
+        dishIds: shoppingForm.dishIds,
+        servingsByDish
       })
       shoppingDialogVisible.value = false
       shoppingForm.name = ''
       shoppingForm.dishIds = []
+      shoppingForm.servingsByDish = {}
       shoppingDetail.value = detail
       activeShoppingId.value = detail.id
       await loadShoppingLists()
