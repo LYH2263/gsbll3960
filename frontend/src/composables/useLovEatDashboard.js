@@ -95,7 +95,8 @@ export function useLovEatDashboard() {
   const shoppingDialogVisible = ref(false)
   const shoppingForm = reactive({
     name: '',
-    dishIds: []
+    dishIds: [],
+    servingsByDish: {}
   })
   const shoppingLists = ref([])
   const shoppingDetail = ref(null)
@@ -511,13 +512,22 @@ export function useLovEatDashboard() {
     }
     try {
       submitting.value = true
+      // 仅提交当前已选菜品的份数，缺省/非法交由后端按 6.1 规则处理（默认 1）
+      const servingsByDish = {}
+      for (const dishId of shoppingForm.dishIds) {
+        const raw = shoppingForm.servingsByDish[dishId]
+        const servings = Number(raw)
+        servingsByDish[dishId] = Number.isInteger(servings) && servings >= 1 ? servings : 1
+      }
       const detail = await api.createShoppingList({
         name: shoppingForm.name?.trim() || undefined,
-        dishIds: shoppingForm.dishIds
+        dishIds: shoppingForm.dishIds,
+        servingsByDish
       })
       shoppingDialogVisible.value = false
       shoppingForm.name = ''
       shoppingForm.dishIds = []
+      shoppingForm.servingsByDish = {}
       shoppingDetail.value = detail
       activeShoppingId.value = detail.id
       await loadShoppingLists()
