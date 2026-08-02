@@ -22,6 +22,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
 
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
@@ -65,22 +66,24 @@ public class ShoppingListService {
         User user = authService.requireUser();
         Set<Long> dishIds = new LinkedHashSet<>(request.dishIds());
         if (dishIds.isEmpty()) {
-            throw new AppException(400, "至少选择一个菜品");
+            throw new AppException(400, "【采购清单】至少选择一个菜品");
         }
 
         dishService.requireAccessibleDishes(user, dishIds);
+        Map<Long, Integer> servingsMap = resolveServings(dishIds, request.servingsByDish());
+
         List<DishIngredient> links = dishIngredientMapper.selectList(new LambdaQueryWrapper<DishIngredient>()
                 .in(DishIngredient::getDishId, dishIds));
         if (links.isEmpty()) {
-            throw new AppException(400, "所选菜品没有配置食材");
+            throw new AppException(400, "【采购清单】所选菜品没有配置食材");
         }
 
-        Map<String, Aggregate> aggregateMap = new LinkedHashMap<>();
-        for (DishIngredient link : links) {
-            String unit = StringUtils.hasText(link.getQuantityUnit()) ? link.getQuantityUnit().trim() : "份";
-            String key = link.getIngredientId() + "::" + unit;
-            aggregateMap.computeIfAbsent(key, unused -> new Aggregate(link.getIngredientId(), unit, BigDecimal.ZERO));
-            aggregateMap.get(key).total = aggregateMap.get(key).total.add(link.getQuantityValue());
+        Map<String, Aggregate> aggregateMap = aggregateItems(links, servingsMap);
+        List<Aggregate> validAggregates = aggregateMap.values().stream()
+                .filter(a -> a.total.compareTo(BigDecimal.ZERO) > 0)
+                .toList();
+        if (validAggregates.isEmpty()) {
+            throw new AppException(400, "【采购清单】没有可采购的有效食材");
         }
 
         ShoppingList shoppingList = new ShoppingList();
@@ -88,7 +91,7 @@ public class ShoppingListService {
         shoppingList.setName(resolveName(request.name()));
         shoppingListMapper.insert(shoppingList);
 
-        for (Aggregate aggregate : aggregateMap.values()) {
+        for (Aggregate aggregate : validAggregates) {
             ShoppingListItem item = new ShoppingListItem();
             item.setShoppingListId(shoppingList.getId());
             item.setIngredientId(aggregate.ingredientId);
@@ -154,8 +157,12 @@ public class ShoppingListService {
         Map<Long, List<PurchaseNoteResponse>> noteMap = purchaseNoteService.latestByIngredientIds(user.getId(), ingredientIds, 3);
 
         List<ShoppingListItemResponse> responseItems = new ArrayList<>();
+        long purchasedCount = 0L;
         for (ShoppingListItem item : items) {
             Ingredient ingredient = ingredientMap.get(item.getIngredientId());
+            if (Boolean.TRUE.equals(item.getPurchased())) {
+                purchasedCount++;
+            }
             responseItems.add(new ShoppingListItemResponse(
                     item.getId(),
                     item.getIngredientId(),
@@ -173,7 +180,8 @@ public class ShoppingListService {
                 shoppingList.getName(),
                 shoppingList.getCreatedAt(),
                 shoppingList.getUpdatedAt(),
-                responseItems
+                responseItems,
+                calculateCompletionRate(purchasedCount, items.size())
         );
     }
 
@@ -184,7 +192,7 @@ public class ShoppingListService {
 
         ShoppingListItem item = shoppingListItemMapper.selectById(itemId);
         if (item == null || !item.getShoppingListId().equals(shoppingList.getId())) {
-            throw new AppException(404, "清单条目不存在");
+            throw new AppException(404, "【采购清单】清单条目不存在");
         }
 
         item.setPurchased(request.purchased());
@@ -201,7 +209,7 @@ public class ShoppingListService {
     private ShoppingList requireOwnedList(Long userId, Long listId) {
         ShoppingList shoppingList = shoppingListMapper.selectById(listId);
         if (shoppingList == null || !shoppingList.getUserId().equals(userId)) {
-            throw new AppException(404, "采购清单不存在");
+            throw new AppException(404, "【采购清单】采购清单不存在");
         }
         return shoppingList;
     }
@@ -211,6 +219,44 @@ public class ShoppingListService {
             return name.trim();
         }
         return "采购清单-" + LocalDateTime.now().format(DateTimeFormatter.ofPattern("MMdd-HHmm"));
+    }
+
+    private Map<Long, Integer> resolveServings(Set<Long> dishIds, Map<Long, Integer> servingsByDish) {
+        Map<Long, Integer> result = new LinkedHashMap<>();
+        for (Long dishId : dishIds) {
+            if (servingsByDish == null || !servingsByDish.containsKey(dishId) || servingsByDish.get(dishId) == null) {
+                result.put(dishId, 1);
+                continue;
+            }
+            Integer servings = servingsByDish.get(dishId);
+            if (servings < 1) {
+                throw new AppException(400, "【采购清单】菜品份数必须为正整数");
+            }
+            result.put(dishId, servings);
+        }
+        return result;
+    }
+
+    private Map<String, Aggregate> aggregateItems(List<DishIngredient> links, Map<Long, Integer> servingsMap) {
+        Map<String, Aggregate> aggregateMap = new LinkedHashMap<>();
+        for (DishIngredient link : links) {
+            String unit = StringUtils.hasText(link.getQuantityUnit()) ? link.getQuantityUnit().trim() : "份";
+            BigDecimal quantity = link.getQuantityValue() == null ? BigDecimal.ZERO : link.getQuantityValue();
+            int servings = servingsMap.getOrDefault(link.getDishId(), 1);
+            BigDecimal lineQty = quantity.multiply(BigDecimal.valueOf(servings));
+            String key = link.getIngredientId() + "::" + unit;
+            aggregateMap.computeIfAbsent(key, unused -> new Aggregate(link.getIngredientId(), unit, BigDecimal.ZERO));
+            aggregateMap.get(key).total = aggregateMap.get(key).total.add(lineQty);
+        }
+        return aggregateMap;
+    }
+
+    private BigDecimal calculateCompletionRate(long purchasedItems, long totalItems) {
+        if (totalItems == 0) {
+            return BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP);
+        }
+        return BigDecimal.valueOf(purchasedItems)
+                .divide(BigDecimal.valueOf(totalItems), 2, RoundingMode.HALF_UP);
     }
 
     private static class Aggregate {

@@ -95,7 +95,8 @@ export function useLovEatDashboard() {
   const shoppingDialogVisible = ref(false)
   const shoppingForm = reactive({
     name: '',
-    dishIds: []
+    dishIds: [],
+    servingsByDish: {}
   })
   const shoppingLists = ref([])
   const shoppingDetail = ref(null)
@@ -509,15 +510,29 @@ export function useLovEatDashboard() {
       ElMessage.warning('请至少选择一个菜品')
       return
     }
+    const invalidServings = shoppingForm.dishIds.some((id) => {
+      const value = shoppingForm.servingsByDish?.[id]
+      return !Number.isInteger(value) || value < 1
+    })
+    if (invalidServings) {
+      ElMessage.warning('【采购清单】菜品份数必须为正整数')
+      return
+    }
     try {
       submitting.value = true
+      const servingsByDish = {}
+      for (const id of shoppingForm.dishIds) {
+        servingsByDish[id] = shoppingForm.servingsByDish[id] ?? 1
+      }
       const detail = await api.createShoppingList({
         name: shoppingForm.name?.trim() || undefined,
-        dishIds: shoppingForm.dishIds
+        dishIds: shoppingForm.dishIds,
+        servingsByDish
       })
       shoppingDialogVisible.value = false
       shoppingForm.name = ''
       shoppingForm.dishIds = []
+      shoppingForm.servingsByDish = {}
       shoppingDetail.value = detail
       activeShoppingId.value = detail.id
       await loadShoppingLists()
