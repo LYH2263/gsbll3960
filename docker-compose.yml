@@ -1,0 +1,62 @@
+services:
+  db:
+    image: mysql:8.0
+    container_name: loveat-db-3960
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_unicode_ci
+      - --default-authentication-plugin=mysql_native_password
+    environment:
+      MYSQL_DATABASE: loveat3960
+      MYSQL_USER: app
+      MYSQL_PASSWORD: app
+      MYSQL_ROOT_PASSWORD: root
+      TZ: Asia/Shanghai
+    ports:
+      - "13960:3306"
+    volumes:
+      - db_data_3960:/var/lib/mysql
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -uroot -p$$MYSQL_ROOT_PASSWORD --silent"]
+      interval: 8s
+      timeout: 5s
+      retries: 20
+      start_period: 40s
+    restart: unless-stopped
+
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: loveat-backend-3960
+    environment:
+      SERVER_PORT: 8080
+      DB_HOST: db
+      DB_PORT: 3306
+      DB_NAME: loveat3960
+      DB_USER: app
+      DB_PASSWORD: app
+      JWT_SECRET: loveat3960-super-secret-change-me-please
+      JWT_EXPIRE_MINUTES: 1440
+      FRONTEND_ORIGIN: http://localhost:3960
+      TZ: Asia/Shanghai
+    ports:
+      - "8960:8080"
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: unless-stopped
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: loveat-frontend-3960
+    ports:
+      - "3960:80"
+    depends_on:
+      - backend
+    restart: unless-stopped
+
+volumes:
+  db_data_3960:

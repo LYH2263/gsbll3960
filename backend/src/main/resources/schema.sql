@@ -1,0 +1,137 @@
+CREATE TABLE IF NOT EXISTS `user` (
+    id BIGINT PRIMARY KEY AUTO_INCREMENT,
+    account VARCHAR(100) NOT NULL UNIQUE,
+    password_hash VARCHAR(120) NOT NULL,
+    nickname VARCHAR(50) NOT NULL,
+    avatar_url VARCHAR(255),
+    taste_preferences VARCHAR(255),
+    role VARCHAR(20) NOT NULL,
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE IF NOT EXISTS category (
+    id BIGINT PRIMARY KEY AUTO_INCREMENT,
+    user_id BIGINT NOT NULL,
+    name VARCHAR(50) NOT NULL,
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    CONSTRAINT fk_category_user FOREIGN KEY (user_id) REFERENCES `user`(id),
+    CONSTRAINT uk_category_user_name UNIQUE (user_id, name)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE IF NOT EXISTS tag (
+    id BIGINT PRIMARY KEY AUTO_INCREMENT,
+    user_id BIGINT NOT NULL,
+    name VARCHAR(50) NOT NULL,
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    CONSTRAINT fk_tag_user FOREIGN KEY (user_id) REFERENCES `user`(id),
+    CONSTRAINT uk_tag_user_name UNIQUE (user_id, name)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE IF NOT EXISTS dish (
+    id BIGINT PRIMARY KEY AUTO_INCREMENT,
+    user_id BIGINT NOT NULL,
+    category_id BIGINT NOT NULL,
+    name VARCHAR(80) NOT NULL,
+    image_url VARCHAR(255),
+    description VARCHAR(500),
+    flavor_profile VARCHAR(120),
+    difficulty_level INT NOT NULL,
+    estimated_minutes INT NOT NULL,
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    CONSTRAINT fk_dish_user FOREIGN KEY (user_id) REFERENCES `user`(id),
+    CONSTRAINT fk_dish_category FOREIGN KEY (category_id) REFERENCES category(id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+
+CREATE TABLE IF NOT EXISTS ingredient (
+    id BIGINT PRIMARY KEY AUTO_INCREMENT,
+    name VARCHAR(80) NOT NULL UNIQUE,
+    default_unit VARCHAR(30),
+    buying_advice VARCHAR(300),
+    is_system TINYINT(1) NOT NULL DEFAULT 1,
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE IF NOT EXISTS dish_tag (
+    id BIGINT PRIMARY KEY AUTO_INCREMENT,
+    dish_id BIGINT NOT NULL,
+    tag_id BIGINT NOT NULL,
+    CONSTRAINT fk_dish_tag_dish FOREIGN KEY (dish_id) REFERENCES dish(id),
+    CONSTRAINT fk_dish_tag_tag FOREIGN KEY (tag_id) REFERENCES tag(id),
+    CONSTRAINT uk_dish_tag UNIQUE (dish_id, tag_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+
+CREATE TABLE IF NOT EXISTS dish_ingredient (
+    id BIGINT PRIMARY KEY AUTO_INCREMENT,
+    dish_id BIGINT NOT NULL,
+    ingredient_id BIGINT NOT NULL,
+    quantity_value DECIMAL(10,2) NOT NULL,
+    quantity_unit VARCHAR(30) NOT NULL,
+    CONSTRAINT fk_dish_ingredient_dish FOREIGN KEY (dish_id) REFERENCES dish(id),
+    CONSTRAINT fk_dish_ingredient_ingredient FOREIGN KEY (ingredient_id) REFERENCES ingredient(id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+
+CREATE TABLE IF NOT EXISTS purchase_note (
+    id BIGINT PRIMARY KEY AUTO_INCREMENT,
+    user_id BIGINT NOT NULL,
+    ingredient_id BIGINT NOT NULL,
+    unit_price DECIMAL(10,2) NOT NULL,
+    purchase_location VARCHAR(80),
+    tips VARCHAR(300),
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT fk_purchase_note_user FOREIGN KEY (user_id) REFERENCES `user`(id),
+    CONSTRAINT fk_purchase_note_ingredient FOREIGN KEY (ingredient_id) REFERENCES ingredient(id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+
+CREATE TABLE IF NOT EXISTS cooking_step (
+    id BIGINT PRIMARY KEY AUTO_INCREMENT,
+    dish_id BIGINT NOT NULL,
+    step_no INT NOT NULL,
+    content VARCHAR(500) NOT NULL,
+    image_url VARCHAR(255),
+    CONSTRAINT fk_cooking_step_dish FOREIGN KEY (dish_id) REFERENCES dish(id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+
+CREATE TABLE IF NOT EXISTS recommendation_event (
+    id BIGINT PRIMARY KEY AUTO_INCREMENT,
+    user_id BIGINT NOT NULL,
+    dish_id BIGINT NOT NULL,
+    event_type VARCHAR(20) NOT NULL,
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT fk_recommend_event_user FOREIGN KEY (user_id) REFERENCES `user`(id),
+    CONSTRAINT fk_recommend_event_dish FOREIGN KEY (dish_id) REFERENCES dish(id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+
+CREATE TABLE IF NOT EXISTS shopping_list (
+    id BIGINT PRIMARY KEY AUTO_INCREMENT,
+    user_id BIGINT NOT NULL,
+    name VARCHAR(80) NOT NULL,
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    CONSTRAINT fk_shopping_list_user FOREIGN KEY (user_id) REFERENCES `user`(id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+
+CREATE TABLE IF NOT EXISTS shopping_list_item (
+    id BIGINT PRIMARY KEY AUTO_INCREMENT,
+    shopping_list_id BIGINT NOT NULL,
+    ingredient_id BIGINT NOT NULL,
+    total_quantity_value DECIMAL(10,2) NOT NULL,
+    total_quantity_unit VARCHAR(30) NOT NULL,
+    purchased TINYINT(1) NOT NULL DEFAULT 0,
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    CONSTRAINT fk_shopping_item_list FOREIGN KEY (shopping_list_id) REFERENCES shopping_list(id),
+    CONSTRAINT fk_shopping_item_ingredient FOREIGN KEY (ingredient_id) REFERENCES ingredient(id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
