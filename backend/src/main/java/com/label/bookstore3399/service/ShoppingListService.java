@@ -22,6 +22,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
 
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
@@ -65,22 +66,32 @@ public class ShoppingListService {
         User user = authService.requireUser();
         Set<Long> dishIds = new LinkedHashSet<>(request.dishIds());
         if (dishIds.isEmpty()) {
-            throw new AppException(400, "至少选择一个菜品");
+            throw new AppException(400, "【采购清单】至少选择一个菜品");
         }
+        Map<Long, Integer> servingsByDish = resolveServings(request.servingsByDish(), dishIds);
 
         dishService.requireAccessibleDishes(user, dishIds);
         List<DishIngredient> links = dishIngredientMapper.selectList(new LambdaQueryWrapper<DishIngredient>()
                 .in(DishIngredient::getDishId, dishIds));
         if (links.isEmpty()) {
-            throw new AppException(400, "所选菜品没有配置食材");
+            throw new AppException(400, "【采购清单】所选菜品没有配置食材");
         }
 
         Map<String, Aggregate> aggregateMap = new LinkedHashMap<>();
         for (DishIngredient link : links) {
             String unit = StringUtils.hasText(link.getQuantityUnit()) ? link.getQuantityUnit().trim() : "份";
             String key = link.getIngredientId() + "::" + unit;
+            BigDecimal lineQty = nullToZero(link.getQuantityValue())
+                    .multiply(BigDecimal.valueOf(servingsByDish.get(link.getDishId())));
             aggregateMap.computeIfAbsent(key, unused -> new Aggregate(link.getIngredientId(), unit, BigDecimal.ZERO));
-            aggregateMap.get(key).total = aggregateMap.get(key).total.add(link.getQuantityValue());
+            aggregateMap.get(key).total = aggregateMap.get(key).total.add(lineQty);
+        }
+
+        List<Aggregate> writable = aggregateMap.values().stream()
+                .filter(aggregate -> aggregate.total.compareTo(BigDecimal.ZERO) > 0)
+                .toList();
+        if (writable.isEmpty()) {
+            throw new AppException(400, "【采购清单】没有可采购的有效食材");
         }
 
         ShoppingList shoppingList = new ShoppingList();
@@ -88,7 +99,7 @@ public class ShoppingListService {
         shoppingList.setName(resolveName(request.name()));
         shoppingListMapper.insert(shoppingList);
 
-        for (Aggregate aggregate : aggregateMap.values()) {
+        for (Aggregate aggregate : writable) {
             ShoppingListItem item = new ShoppingListItem();
             item.setShoppingListId(shoppingList.getId());
             item.setIngredientId(aggregate.ingredientId);
@@ -173,7 +184,8 @@ public class ShoppingListService {
                 shoppingList.getName(),
                 shoppingList.getCreatedAt(),
                 shoppingList.getUpdatedAt(),
-                responseItems
+                responseItems,
+                computeCompletionRate(items)
         );
     }
 
@@ -184,7 +196,7 @@ public class ShoppingListService {
 
         ShoppingListItem item = shoppingListItemMapper.selectById(itemId);
         if (item == null || !item.getShoppingListId().equals(shoppingList.getId())) {
-            throw new AppException(404, "清单条目不存在");
+            throw new AppException(404, "【采购清单】清单条目不存在");
         }
 
         item.setPurchased(request.purchased());
@@ -201,9 +213,45 @@ public class ShoppingListService {
     private ShoppingList requireOwnedList(Long userId, Long listId) {
         ShoppingList shoppingList = shoppingListMapper.selectById(listId);
         if (shoppingList == null || !shoppingList.getUserId().equals(userId)) {
-            throw new AppException(404, "采购清单不存在");
+            throw new AppException(404, "【采购清单】采购清单不存在");
         }
         return shoppingList;
+    }
+
+    private Map<Long, Integer> resolveServings(Map<Long, BigDecimal> servingsByDish, Set<Long> dishIds) {
+        Map<Long, Integer> resolved = new HashMap<>();
+        for (Long dishId : dishIds) {
+            BigDecimal raw = servingsByDish == null ? null : servingsByDish.get(dishId);
+            if (raw == null) {
+                resolved.put(dishId, 1);
+            } else if (isPositiveIntegerLike(raw)) {
+                resolved.put(dishId, raw.intValue());
+            } else {
+                throw new AppException(400, "【采购清单】菜品份数必须为正整数");
+            }
+        }
+        return resolved;
+    }
+
+    private boolean isPositiveIntegerLike(BigDecimal raw) {
+        return raw.stripTrailingZeros().scale() <= 0
+                && raw.compareTo(BigDecimal.ONE) >= 0
+                && raw.compareTo(BigDecimal.valueOf(Integer.MAX_VALUE)) <= 0;
+    }
+
+    private BigDecimal nullToZero(BigDecimal value) {
+        return value == null ? BigDecimal.ZERO : value;
+    }
+
+    private BigDecimal computeCompletionRate(List<ShoppingListItem> items) {
+        if (items.isEmpty()) {
+            return BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP);
+        }
+        long purchased = items.stream()
+                .filter(item -> Boolean.TRUE.equals(item.getPurchased()))
+                .count();
+        return BigDecimal.valueOf(purchased)
+                .divide(BigDecimal.valueOf(items.size()), 2, RoundingMode.HALF_UP);
     }
 
     private String resolveName(String name) {

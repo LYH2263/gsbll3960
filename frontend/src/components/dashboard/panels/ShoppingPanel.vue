@@ -26,6 +26,7 @@
         <el-empty v-if="!shoppingDetail" description="请选择清单查看详情" />
         <template v-else>
           <h3>{{ shoppingDetail.name }}</h3>
+          <p class="completion-rate">完成率 {{ formatCompletionRate(shoppingDetail.completionRate) }}</p>
           <el-table :data="shoppingDetail.items" stripe>
             <el-table-column prop="ingredientName" label="食材" min-width="120" />
             <el-table-column label="总需求量" width="160">
@@ -62,4 +63,17 @@ defineProps({
 })
 
 defineEmits(['open-shopping-dialog', 'load-shopping-detail', 'toggle-purchased'])
+
+function formatCompletionRate(rate) {
+  const value = Number(rate ?? 0)
+  return `${Math.round(value * 100)}%`
+}
 </script>
+
+<style scoped>
+.completion-rate {
+  margin: 4px 0 12px;
+  color: var(--el-color-primary);
+  font-weight: 600;
+}
+</style>

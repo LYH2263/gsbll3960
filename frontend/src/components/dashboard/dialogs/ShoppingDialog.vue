@@ -9,6 +9,20 @@
           <el-option v-for="dish in dishes" :key="dish.id" :label="dish.name" :value="dish.id" />
         </el-select>
       </el-form-item>
+      <el-form-item v-if="selectedDishes.length" label="菜品份数">
+        <div v-for="dish in selectedDishes" :key="dish.id" class="servings-row">
+          <span class="servings-name">{{ dish.name }}</span>
+          <el-input-number
+            :model-value="shoppingForm.servingsByDish[dish.id] ?? 1"
+            :min="1"
+            :precision="0"
+            :step="1"
+            step-strictly
+            size="small"
+            @update:model-value="(value) => setServings(dish.id, value)"
+          />
+        </div>
+      </el-form-item>
     </el-form>
     <template #footer>
       <el-button @click="visible = false">取消</el-button>
@@ -45,4 +59,30 @@ const visible = computed({
   get: () => props.modelValue,
   set: (value) => emit('update:modelValue', value)
 })
+
+const selectedDishes = computed(() =>
+  props.dishes.filter((dish) => props.shoppingForm.dishIds.includes(dish.id))
+)
+
+function setServings(dishId, value) {
+  props.shoppingForm.servingsByDish[dishId] = value ?? 1
+}
 </script>
+
+<style scoped>
+.servings-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  gap: 12px;
+  margin-bottom: 8px;
+}
+
+.servings-name {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+</style>
